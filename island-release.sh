@@ -6,6 +6,15 @@
 set -o pipefail
 cd "${0:A:h}"
 
+# Helper app for the phone (android/): built here, shipped inside Notchway, installed on the phone on request.
+build_helper_apk() {
+  local jbr="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+  [[ -x android/gradlew && -d "$jbr" ]] && (cd android && JAVA_HOME="$jbr" ./gradlew -q assembleDebug 2>&1 | grep -E "error|FAILED" | head -5)
+  local apk="${ISLAND_HELPER_APK:-android/app/build/outputs/apk/debug/app-debug.apk}"
+  if [[ -f "$apk" ]]; then cp "$apk" "$1/Contents/Resources/NotchwayHelper.apk"; else echo "Helfer-App (APK) nicht gefunden: $apk" >&2; fi
+}
+
+
 VERSION="${1:?Version angeben, z. B. 0.1.0}"
 OUT="build-release"
 APP="$OUT/Build/Products/Release/Notchway.app"
@@ -50,6 +59,7 @@ SOUND_DIR="${ISLAND_SOUND_DIR:-../extern/scrcpy-5.0.1}"
 [[ -x "$SOUND_DIR/adb" && -f "$SOUND_DIR/scrcpy-server" ]] || { echo "Ton-Dienst fehlt: $SOUND_DIR" >&2; exit 1; }
 cp "$SOUND_DIR/adb" "$APP/Contents/Helpers/"
 cp "$SOUND_DIR/scrcpy-server" "$APP/Contents/Resources/scrcpy-server.jar"
+build_helper_apk "$APP"
 for tool in adb smartconnect-mac-helper smartconnect-fex smartconnectd; do
   codesign --force --sign - "$APP/Contents/Helpers/$tool" 2>&1 | grep -v "replacing existing signature"
 done

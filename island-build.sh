@@ -5,6 +5,15 @@
 set -o pipefail
 cd "${0:A:h}"
 
+# Helper app for the phone (android/): built here, shipped inside Notchway, installed on the phone on request.
+build_helper_apk() {
+  local jbr="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+  [[ -x android/gradlew && -d "$jbr" ]] && (cd android && JAVA_HOME="$jbr" ./gradlew -q assembleDebug 2>&1 | grep -E "error|FAILED" | head -5)
+  local apk="${ISLAND_HELPER_APK:-android/app/build/outputs/apk/debug/app-debug.apk}"
+  if [[ -f "$apk" ]]; then cp "$apk" "$1/Contents/Resources/NotchwayHelper.apk"; else echo "Helfer-App (APK) nicht gefunden: $apk" >&2; fi
+}
+
+
 TEAM="${ISLAND_TEAM:-$(defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier 2>/dev/null | sed -n 's/.*teamID = \([A-Z0-9]*\);.*/\1/p' | head -1)}"
 if [[ -z "$TEAM" ]]; then
   echo "Kein Xcode-Konto gefunden. In Xcode unter Settings → Accounts anmelden." >&2
@@ -72,6 +81,7 @@ if [[ -f "$DAEMON_SRC/Cargo.toml" ]]; then
     else
       echo "Ton-Dienst (adb, scrcpy-server) nicht gefunden: $SOUND_DIR" >&2
     fi
+    build_helper_apk "$APP"
     ENTITLEMENTS="$(mktemp -t island-entitlements)"
     codesign -d --entitlements "$ENTITLEMENTS" --xml "$APP" 2>/dev/null
     # No entitlements of its own: started by the app, the daemon inherits the app's sandbox.

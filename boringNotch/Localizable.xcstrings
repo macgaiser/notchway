@@ -8675,6 +8675,22 @@
         }
       }
     },
+    "Die kleine Helfer-App schaltet das Drahtlose Debugging nach Neustart oder Netzwechsel wieder ein, aber nur, wenn dieser Mac im Netz ist. Sie bekommt dafür einmalig die Berechtigung, genau diese eine Systemeinstellung zu ändern.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die kleine Helfer-App schaltet das Drahtlose Debugging nach Neustart oder Netzwechsel wieder ein, aber nur, wenn dieser Mac im Netz ist. Sie bekommt dafür einmalig die Berechtigung, genau diese eine Systemeinstellung zu ändern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The small helper app switches wireless debugging back on after a restart or network change, but only when this Mac is on the network. It gets the permission to change exactly this one system setting, once."
+          }
+        }
+      }
+    },
     "Die Übertragung ist am Handy deaktiviert oder eine andere läuft bereits.": {
       "localizations": {
         "de": {
@@ -13104,6 +13120,70 @@
         }
       }
     },
+    "Helfer-App aktualisieren": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helfer-App aktualisieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update helper app"
+          }
+        }
+      }
+    },
+    "Helfer-App auf dem Handy": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helfer-App auf dem Handy"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helper app on the phone"
+          }
+        }
+      }
+    },
+    "Helfer-App auf dem Handy installieren": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helfer-App auf dem Handy installieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install helper app on the phone"
+          }
+        }
+      }
+    },
+    "Helfer-App installiert. Sie schaltet das Drahtlose Debugging nach Neustart und Netzwechsel von selbst ein, wenn dieser Mac im Netz ist.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helfer-App installiert. Sie schaltet das Drahtlose Debugging nach Neustart und Netzwechsel von selbst ein, wenn dieser Mac im Netz ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helper app installed. It switches wireless debugging on by itself after a restart or network change when this Mac is on the network."
+          }
+        }
+      }
+    },
     "Hide all-day events": {
       "localizations": {
         "ar": {
@@ -14332,6 +14412,22 @@
         }
       }
     },
+    "Installation der Helfer-App fehlgeschlagen.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installation der Helfer-App fehlgeschlagen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing the helper app failed."
+          }
+        }
+      }
+    },
     "Installed extensions": {
       "extractionState": "stale",
       "localizations": {
@@ -14429,6 +14525,22 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "已安装扩展"
+          }
+        }
+      }
+    },
+    "Installiere Helfer-App …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installiere Helfer-App …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing helper app …"
           }
         }
       }
@@ -28503,6 +28615,22 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "https://github.com/pear-devs/pear-desktop"
+          }
+        }
+      }
+    },
+    "installiert": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "installiert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "installed"
           }
         }
       }

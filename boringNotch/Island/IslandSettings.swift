@@ -552,6 +552,18 @@ struct PhoneAudioSection: View {
                     }
                     Button(String(localized: "Erneut verbinden")) { audio.connect() }
                 }
+                if audio.connected, PhoneAudio.helperAvailable {
+                    if audio.helperInstalled == true {
+                        LabeledContent(String(localized: "Helfer-App auf dem Handy"), value: String(localized: "installiert"))
+                        Button(String(localized: "Helfer-App aktualisieren")) { audio.installHelper() }
+                            .disabled(audio.installingHelper)
+                    } else {
+                        Button(String(localized: "Helfer-App auf dem Handy installieren")) { audio.installHelper() }
+                            .disabled(audio.installingHelper)
+                        Text(String(localized: "Die kleine Helfer-App schaltet das Drahtlose Debugging nach Neustart oder Netzwechsel wieder ein, aber nur, wenn dieser Mac im Netz ist. Sie bekommt dafür einmalig die Berechtigung, genau diese eine Systemeinstellung zu ändern."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 if !PhoneAudio.isInstalled {
                     Text(String(localized: "Diese Version enthält den Ton-Dienst nicht."))
                         .font(.caption).foregroundStyle(.red)

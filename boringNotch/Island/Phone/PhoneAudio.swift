@@ -38,6 +38,9 @@ final class PhoneAudio: NSObject, ObservableObject {
     @Published var message: String?
     /// QR code for Android's "Pair with QR code"; set while a pairing is waiting.
     @Published private(set) var pairingQR: NSImage?
+    /// Is the helper app on the phone? nil: not known yet.
+    @Published private(set) var helperInstalled: Bool?
+    @Published private(set) var installingHelper = false
 
     private var qrName: String?
     private var qrPassword: String?
@@ -206,7 +209,10 @@ final class PhoneAudio: NSObject, ObservableObject {
             } else if message == String(localized: "Handy nicht gekoppelt. Kopplungscode am Handy öffnen und hier eingeben.") {
                 message = nil
             }
-            if ok { tellHelper(endpoint: connectEndpoint) }
+            if ok {
+                tellHelper(endpoint: connectEndpoint)
+                refreshHelperState(endpoint: connectEndpoint)
+            }
             if ok, streamCount > 0 { startSession() }
         }
     }
@@ -222,6 +228,50 @@ final class PhoneAudio: NSObject, ObservableObject {
                                    "-n", "io.github.macgaiser.notchway.helper/.ConfigReceiver",
                                    "-a", "io.github.macgaiser.notchway.helper.SET_MAC", "--es", "token", token], timeout: 10)
             Self.log("helper token -> \(result.status) \(result.output.replacingOccurrences(of: "\n", with: " ").prefix(100))")
+        }
+    }
+
+    nonisolated static let helperPackage = "io.github.macgaiser.notchway.helper"
+
+    nonisolated static var helperAPK: URL {
+        Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/NotchwayHelper.apk")
+    }
+
+    nonisolated static var helperAvailable: Bool { FileManager.default.fileExists(atPath: helperAPK.path) }
+
+    private func refreshHelperState(endpoint: String) {
+        Task {
+            let result = await Task.detached { Self.adb(["-s", endpoint, "shell", "pm", "list", "packages", Self.helperPackage], timeout: 10) }.value
+            guard result.status == 0 else { return }
+            helperInstalled = result.output.contains("package:" + Self.helperPackage)
+        }
+    }
+
+    /// Installs the helper app on the phone, lets it switch wireless debugging on and tells it this Mac.
+    /// Only on the user's click: it gives the app the permission to change one system setting.
+    func installHelper() {
+        guard connected, let endpoint = connectEndpoint, Self.helperAvailable, !installingHelper else { return }
+        installingHelper = true
+        message = String(localized: "Installiere Helfer-App …")
+        Task {
+            let install = await Task.detached { Self.adb(["-s", endpoint, "install", "-r", Self.helperAPK.path], timeout: 90) }.value
+            Self.log("helper install -> \(install.status) \(install.output.replacingOccurrences(of: "\n", with: " ").prefix(120))")
+            var ok = install.status == 0 && install.output.contains("Success")
+            if ok {
+                let grant = await Task.detached {
+                    Self.adb(["-s", endpoint, "shell", "pm", "grant", Self.helperPackage, "android.permission.WRITE_SECURE_SETTINGS"], timeout: 15)
+                }.value
+                Self.log("helper grant -> \(grant.status) \(grant.output.prefix(120))")
+                ok = grant.status == 0
+            }
+            installingHelper = false
+            if ok {
+                tellHelper(endpoint: endpoint)
+                helperInstalled = true
+                message = String(localized: "Helfer-App installiert. Sie schaltet das Drahtlose Debugging nach Neustart und Netzwechsel von selbst ein, wenn dieser Mac im Netz ist.")
+            } else {
+                message = String(localized: "Installation der Helfer-App fehlgeschlagen.")
+            }
         }
     }
 
