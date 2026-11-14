@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Notchway Helper</string>
+    <string name="status_no_permission">One-time setup needed: the app may not switch on wireless debugging yet.</string>
+    <string name="status_on">Wireless debugging is on. After a restart or a network change it is switched back on automatically.</string>
+    <string name="status_off">Wireless debugging is off. Tap the button below, it also turns on by itself after a restart or network change.</string>
+    <string name="setup">Connect the phone to your Mac once and run this command in Terminal (Notchway can do it for you later):\n\n%1$s</string>
+    <string name="copy">Copy command</string>
+    <string name="copied">Copied</string>
+    <string name="enable_now">Switch on now</string>
+    <string name="log_empty">No events yet.</string>
+</resources>

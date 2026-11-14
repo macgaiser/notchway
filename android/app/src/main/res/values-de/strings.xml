@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Notchway Helper</string>
+    <string name="status_no_permission">Einmalige Einrichtung nötig: Die App darf „Drahtloses Debugging“ noch nicht selbst einschalten.</string>
+    <string name="status_on">Drahtloses Debugging ist an. Nach einem Neustart oder Netzwechsel wird es automatisch wieder eingeschaltet.</string>
+    <string name="status_off">Drahtloses Debugging ist aus. Tippe unten auf den Knopf, nach Neustart oder Netzwechsel schaltet es sich auch von selbst ein.</string>
+    <string name="setup">Verbinde das Handy einmal mit dem Mac und führe diesen Befehl im Terminal aus (später kann Notchway das für dich tun):\n\n%1$s</string>
+    <string name="copy">Befehl kopieren</string>
+    <string name="copied">Kopiert</string>
+    <string name="enable_now">Jetzt einschalten</string>
+    <string name="log_empty">Noch keine Ereignisse.</string>
+</resources>
