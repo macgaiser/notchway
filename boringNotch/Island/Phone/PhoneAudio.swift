@@ -11,6 +11,7 @@
 import AppKit
 import AVFoundation
 import Defaults
+import CoreImage
 import Foundation
 
 extension Defaults.Keys {
@@ -18,6 +19,8 @@ extension Defaults.Keys {
     static let islandPhoneAudio = Key<Bool>("islandPhoneAudio", default: false)
     /// Keep playing on the phone as well. Off: the phone is silent while its sound is on the Mac.
     static let islandPhoneAudioOnPhone = Key<Bool>("islandPhoneAudioOnPhone", default: false)
+    /// Recognises this Mac for the helper app on the phone. Not a secret: it is announced in the local network.
+    static let islandPhoneMacToken = Key<String>("islandPhoneMacToken", default: "")
 }
 
 @MainActor
@@ -33,6 +36,12 @@ final class PhoneAudio: NSObject, ObservableObject {
     @Published private(set) var connected = false
     @Published private(set) var playing = false
     @Published var message: String?
+    /// QR code for Android's "Pair with QR code"; set while a pairing is waiting.
+    @Published private(set) var pairingQR: NSImage?
+
+    private var qrName: String?
+    private var qrPassword: String?
+    private var announcer: NetService?
 
     private var browsers: [NetServiceBrowser] = []
     private var resolving: [NetService] = []
@@ -96,6 +105,7 @@ final class PhoneAudio: NSObject, ObservableObject {
 
     private func startDiscovery() {
         guard browsers.isEmpty else { return }
+        announce()
         for type in ["_adb-tls-connect._tcp.", "_adb-tls-pairing._tcp."] {
             let browser = NetServiceBrowser()
             browser.delegate = self
@@ -105,6 +115,8 @@ final class PhoneAudio: NSObject, ObservableObject {
     }
 
     private func stopDiscovery() {
+        announcer?.stop()
+        announcer = nil
         browsers.forEach { $0.stop() }
         browsers = []
         resolving.forEach { $0.stop() }
@@ -138,6 +150,11 @@ final class PhoneAudio: NSObject, ObservableObject {
         Self.log("found \(service.type) \(found ?? "no address") phone=\(phoneAddress ?? "?")")
         guard let endpoint = found, isPhone(endpoint) else { return }
         if service.type.contains("pairing") {
+            if let qrName, let qrPassword, service.name == qrName {
+                pairingEndpoint = endpoint
+                pair(code: qrPassword)
+                return
+            }
             pairingEndpoint = endpoint
             pairingAvailable = true
         } else {
@@ -168,6 +185,7 @@ final class PhoneAudio: NSObject, ObservableObject {
             if result.status == 0, result.output.contains("Successfully paired") {
                 message = String(localized: "Gekoppelt.")
                 pairingAvailable = false
+                cancelQRPairing()
                 connect()
             } else {
                 message = String(localized: "Kopplung fehlgeschlagen. Code und Fenster am Handy prüfen.")
@@ -188,8 +206,69 @@ final class PhoneAudio: NSObject, ObservableObject {
             } else if message == String(localized: "Handy nicht gekoppelt. Kopplungscode am Handy öffnen und hier eingeben.") {
                 message = nil
             }
+            if ok { tellHelper(endpoint: connectEndpoint) }
             if ok, streamCount > 0 { startSession() }
         }
+    }
+
+    // MARK: - Helper app on the phone
+
+    /// Hands the helper app this Mac's token, so it switches wireless debugging on only where this Mac is.
+    /// Harmless when the helper is not installed.
+    private func tellHelper(endpoint: String) {
+        let token = macToken
+        Task.detached {
+            let result = Self.adb(["-s", endpoint, "shell", "am", "broadcast",
+                                   "-n", "io.github.macgaiser.notchway.helper/.ConfigReceiver",
+                                   "-a", "io.github.macgaiser.notchway.helper.SET_MAC", "--es", "token", token], timeout: 10)
+            Self.log("helper token -> \(result.status) \(result.output.replacingOccurrences(of: "\n", with: " ").prefix(100))")
+        }
+    }
+
+    private var macToken: String {
+        var token = Defaults[.islandPhoneMacToken]
+        if token.isEmpty {
+            token = (0..<12).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+            Defaults[.islandPhoneMacToken] = token
+        }
+        return token
+    }
+
+    /// Makes this Mac visible in the local network (Bonjour "_notchway._tcp") for the helper app.
+    private func announce() {
+        guard announcer == nil else { return }
+        let service = NetService(domain: "local.", type: "_notchway._tcp.", name: "Notchway", port: 0)
+        service.setTXTRecord(NetService.data(fromTXTRecord: ["id": Data(macToken.utf8)]))
+        service.delegate = self
+        service.publish(options: .listenForConnections)
+        announcer = service
+    }
+
+    // MARK: - QR pairing
+
+    /// Shows a QR code the phone scans under Developer options › Wireless debugging › Pair with QR code.
+    func startQRPairing() {
+        let name = "NW-" + String((0..<6).map { _ in "abcdefghjkmnpqrstuvwxyz23456789".randomElement()! })
+        let password = String((0..<8).map { _ in "abcdefghjkmnpqrstuvwxyz23456789".randomElement()! })
+        qrName = name
+        qrPassword = password
+        let payload = "WIFI:T:ADB;S:\(name);P:\(password);;"
+        let filter = CIFilter(name: "CIQRCodeGenerator")
+        filter?.setValue(Data(payload.utf8), forKey: "inputMessage")
+        filter?.setValue("M", forKey: "inputCorrectionLevel")
+        if let output = filter?.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)) {
+            let rep = NSCIImageRep(ciImage: output)
+            let image = NSImage(size: rep.size)
+            image.addRepresentation(rep)
+            pairingQR = image
+        }
+        message = String(localized: "Am Handy den QR-Code scannen: Entwickleroptionen › Drahtloses Debugging › Mit QR-Code koppeln.")
+    }
+
+    func cancelQRPairing() {
+        qrName = nil
+        qrPassword = nil
+        pairingQR = nil
     }
 
     // MARK: - Sound session
@@ -284,6 +363,12 @@ extension PhoneAudio: NetServiceBrowserDelegate, NetServiceDelegate {
 
     nonisolated func netServiceBrowser(_ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool) {
         MainActor.assumeIsolated { removed(service) }
+    }
+
+    nonisolated func netService(_ sender: NetService, didAcceptConnectionWith inputStream: InputStream, outputStream: OutputStream) {
+        // The announcement is only for finding this Mac; nobody talks to it.
+        inputStream.close()
+        outputStream.close()
     }
 
     nonisolated func netServiceDidResolveAddress(_ sender: NetService) {

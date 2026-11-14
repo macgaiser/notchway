@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
-        log.text = Wireless.history(this).ifBlank { getString(R.string.log_empty) }
+        log.text = (if (Wireless.macToken(this) == null) getString(R.string.no_mac) + "\n\n" else "") + Wireless.history(this).ifBlank { getString(R.string.log_empty) }
         val allowed = Wireless.canWrite(this)
         setup.text = getString(R.string.setup, grantCommand)
         setup.visibility = if (allowed) android.view.View.GONE else android.view.View.VISIBLE

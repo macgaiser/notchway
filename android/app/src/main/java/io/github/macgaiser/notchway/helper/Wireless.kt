@@ -33,6 +33,72 @@ object Wireless {
     }
 
     private const val PREFS = "log"
+    private const val CONFIG = "config"
+
+    /** Identifies the user's own Mac; set by Notchway over adb. Without it nothing is switched on automatically. */
+    fun macToken(ctx: Context): String? =
+        ctx.getSharedPreferences(CONFIG, Context.MODE_PRIVATE).getString("token", null)?.takeIf { it.isNotBlank() }
+
+    fun setMacToken(ctx: Context, token: String) {
+        ctx.getSharedPreferences(CONFIG, Context.MODE_PRIVATE).edit().putString("token", token.trim()).apply()
+    }
+
+    /**
+     * Looks for Notchway on the Mac in the local network (Bonjour "_notchway._tcp", token in the text
+     * record). Only when the user's own Mac answers is wireless debugging switched on, so Android's
+     * "trust this network?" question never appears in hotels and other foreign networks.
+     */
+    fun switchOnWhenMacIsNear(ctx: Context, reason: String, done: () -> Unit) {
+        val token = macToken(ctx)
+        if (token == null) {
+            log(ctx, "$reason: no Mac set up yet, nothing switched on")
+            done()
+            return
+        }
+        val nsd = ctx.getSystemService(android.net.nsd.NsdManager::class.java)
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var finished = false
+        lateinit var listener: android.net.nsd.NsdManager.DiscoveryListener
+        fun finish(text: String?) {
+            if (finished) return
+            finished = true
+            text?.let { log(ctx, it) }
+            try { nsd.stopServiceDiscovery(listener) } catch (_: Exception) {}
+            done()
+        }
+        listener = object : android.net.nsd.NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) {}
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { finish("$reason: search failed ($errorCode)") }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onDiscoveryStopped(serviceType: String) {}
+            override fun onServiceLost(info: android.net.nsd.NsdServiceInfo) {}
+            override fun onServiceFound(info: android.net.nsd.NsdServiceInfo) {
+                @Suppress("DEPRECATION")
+                nsd.resolveService(info, object : android.net.nsd.NsdManager.ResolveListener {
+                    override fun onResolveFailed(info: android.net.nsd.NsdServiceInfo, errorCode: Int) {}
+                    override fun onServiceResolved(resolved: android.net.nsd.NsdServiceInfo) {
+                        val id = resolved.attributes["id"]?.let { String(it) }
+                        if (id == token && !finished) {
+                            handler.post {
+                                if (finished) return@post
+                                finished = true
+                                try { nsd.stopServiceDiscovery(listener) } catch (_: Exception) {}
+                                log(ctx, "$reason: Mac found, switching on")
+                                ensureOnWithRetries(ctx, "Mac", done)
+                            }
+                        }
+                    }
+                })
+            }
+        }
+        try {
+            nsd.discoverServices("_notchway._tcp", android.net.nsd.NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (e: Exception) {
+            finish("$reason: search not possible (${e.message})")
+            return
+        }
+        handler.postDelayed({ finish("$reason: Mac not found, left off") }, 20000)
+    }
 
     /** Keeps the last events so the app can show what happened while it was not on screen. */
     fun log(ctx: Context, line: String) {
@@ -51,13 +117,21 @@ object Wireless {
      */
     fun ensureOnWithRetries(ctx: Context, reason: String, done: () -> Unit) {
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        val delays = longArrayOf(0, 2000, 5000, 8000)
+        val delays = longArrayOf(0, 2000, 5000, 8000, 12000, 16000, 20000, 25000, 30000, 40000, 50000, 60000)
         var last = isOn(ctx)
         log(ctx, "$reason: on=$last, permission=${canWrite(ctx)}")
         delays.forEachIndexed { i, delay ->
             handler.postDelayed({
+                val wasOn = isOn(ctx)
+                if (i == 0 && wasOn && canWrite(ctx)) {
+                    // The setting can say "on" while Android's service did not start on the new network.
+                    // Switching it off and on again restarts it.
+                    log(ctx, "setting already on, restarting it")
+                    try { Settings.Global.putInt(ctx.contentResolver, SETTING, 0) } catch (_: SecurityException) {}
+                    return@postDelayed
+                }
                 val ok = ensureOn(ctx)
-                if (ok != last || i == delays.lastIndex) log(ctx, "try ${i + 1}: on=$ok")
+                if (!wasOn || i == delays.lastIndex) log(ctx, "${delay / 1000}s: was ${if (wasOn) "on" else "off"}, now ${if (ok) "on" else "off"}")
                 last = ok
                 if (i == delays.lastIndex) done()
             }, delay)

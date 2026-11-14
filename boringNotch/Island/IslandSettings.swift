@@ -528,6 +528,17 @@ struct PhoneAudioSection: View {
                 LabeledContent(String(localized: "Verbindung"),
                                value: audio.playing ? String(localized: "Ton läuft") : audio.connected ? String(localized: "Handy verbunden") : String(localized: "nicht verbunden"))
                 if !audio.connected {
+                    if let qr = audio.pairingQR {
+                        Image(nsImage: qr)
+                            .interpolation(.none)
+                            .resizable()
+                            .frame(width: 180, height: 180)
+                            .padding(8)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 8))
+                        Button(String(localized: "Abbrechen")) { audio.cancelQRPairing() }
+                    } else {
+                        Button(String(localized: "Mit QR-Code koppeln")) { audio.startQRPairing() }
+                    }
                     if audio.pairingAvailable {
                         HStack {
                             TextField(String(localized: "Kopplungscode"), text: $code, prompt: Text("123456"))
@@ -552,7 +563,7 @@ struct PhoneAudioSection: View {
         } header: {
             Text(String(localized: "Ton über Drahtloses Debugging"))
         } footer: {
-            Text(String(localized: "Einmal einrichten: Am Handy Entwickleroptionen einschalten (Einstellungen › Über das Telefon › 7-mal auf Build-Nummer tippen), dann unter Entwickleroptionen „Drahtloses Debugging“ einschalten und „Mit Kopplungscode koppeln“ öffnen. Der Code erscheint dort, der Mac erkennt das Fenster und du gibst den Code hier ein. Danach hört der Mac den Ton, solange ein Handy-App-Fenster offen ist. Das Drahtlose Debugging schaltet sich bei einem Netzwechsel aus und muss dann am Handy neu eingeschaltet werden."))
+            Text(String(localized: "Einmal einrichten: Am Handy Entwickleroptionen einschalten (Einstellungen › Über das Telefon › 7-mal auf Build-Nummer tippen), dann unter Entwickleroptionen „Drahtloses Debugging“ einschalten und „Mit QR-Code koppeln“ öffnen. Hier „Mit QR-Code koppeln“ wählen und den Code am Handy scannen (alternativ „Mit Kopplungscode koppeln“ und den Code hier eingeben). Danach hört der Mac den Ton, solange ein Handy-App-Fenster offen ist. Mit der kleinen Helfer-App auf dem Handy schaltet sich das Drahtlose Debugging nach Neustart oder Netzwechsel nur dort wieder ein, wo dieser Mac im Netz ist."))
         }
     }
 }

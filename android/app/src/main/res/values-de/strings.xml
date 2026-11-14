@@ -8,4 +8,5 @@
     <string name="copied">Kopiert</string>
     <string name="enable_now">Jetzt einschalten</string>
     <string name="log_empty">Noch keine Ereignisse.</string>
+    <string name="no_mac">Notchway auf dem Mac ist noch nicht eingerichtet. Öffne Notchway am Mac einmal, solange Drahtloses Debugging an ist.</string>
 </resources>

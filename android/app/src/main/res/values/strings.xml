@@ -8,4 +8,5 @@
     <string name="copied">Copied</string>
     <string name="enable_now">Switch on now</string>
     <string name="log_empty">No events yet.</string>
+    <string name="no_mac">Notchway on your Mac is not set up yet. Open Notchway on the Mac once while wireless debugging is on.</string>
 </resources>
