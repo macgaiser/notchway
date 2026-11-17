@@ -31,7 +31,7 @@ final class SelectionOverlay {
 
         let candidates = mode == .window ? Self.visibleWindows() : []
         for screen in NSScreen.screens {
-            let window = OverlayWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            let window = OverlayWindow(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             window.setFrame(screen.frame, display: false)
             window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
             window.isOpaque = false
@@ -41,6 +41,7 @@ final class SelectionOverlay {
             window.acceptsMouseMovedEvents = true
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
             window.isReleasedWhenClosed = false
+            window.hidesOnDeactivate = false
 
             let view = SelectionView(frame: CGRect(origin: .zero, size: screen.frame.size))
             view.mode = mode
@@ -53,7 +54,9 @@ final class SelectionOverlay {
             windows.append(window)
         }
 
-        NSApp.activate(ignoringOtherApps: true)
+        // No NSApp.activate here: activating the app would lift every other window of it (older
+        // screenshots, phone streams) above the windows in front, and they would end up in the picture.
+        // A non-activating panel still receives the mouse and the keyboard (Esc).
         for window in windows {
             window.orderFrontRegardless()
         }
@@ -102,7 +105,7 @@ final class SelectionOverlay {
     }
 }
 
-private final class OverlayWindow: NSWindow {
+private final class OverlayWindow: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 }
