@@ -47,12 +47,21 @@ enum CaptureEngine {
 
     /// The whole display without this app's floating helpers (island, selection overlay, recording
     /// control). Its ordinary windows, such as phone streams and the editor, stay in the picture.
-    static func displayFilter(for displayID: CGDirectDisplayID) async throws -> SCContentFilter {
+    ///
+    /// With `showingOwnWindows` (videos) the island and everything else of this app that is on
+    /// screen stays in the picture, e.g. for demos. Windows that appear later, such as the stop
+    /// control, are still left out.
+    static func displayFilter(for displayID: CGDirectDisplayID, showingOwnWindows: Bool = false) async throws -> SCContentFilter {
         let content = try await shareableContent()
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
             throw CaptureError.displayNotFound
         }
         let ownPID = ProcessInfo.processInfo.processIdentifier
+        if showingOwnWindows {
+            let ownApps = content.applications.filter { $0.processID == ownPID }
+            let ownWindows = content.windows.filter { $0.owningApplication?.processID == ownPID }
+            return SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: ownWindows)
+        }
         // Ordinary windows sit on layer 0; the helpers float on higher layers.
         let helpers = content.windows.filter { $0.owningApplication?.processID == ownPID && $0.windowLayer != 0 }
         return SCContentFilter(display: display, excludingWindows: helpers)
@@ -121,7 +130,8 @@ final class ScreenRecorder: NSObject, ObservableObject {
         guard #available(macOS 15.0, *) else { throw CaptureError.needsNewerSystem }
         guard !isRecording else { return }
 
-        let filter = try await CaptureEngine.displayFilter(for: displayID)
+        // Videos keep the island visible; only screenshots hide it.
+        let filter = try await CaptureEngine.displayFilter(for: displayID, showingOwnWindows: true)
         let area = rect ?? CGRect(origin: .zero, size: filter.contentRect.size)
         let configuration = CaptureEngine.configuration(for: area, filter: filter)
         configuration.showsCursor = true
