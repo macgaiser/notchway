@@ -244,12 +244,21 @@ final class CaptureEditorModel: ObservableObject {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         panel.nameFieldStringValue = Self.fileName()
-        guard panel.runModal() == .OK, let url = panel.url, let data = pngData() else { return }
-        do {
-            try data.write(to: url, options: .atomic)
-            notice = String(localized: "Gesichert: \(url.lastPathComponent)")
-        } catch {
-            notice = String(localized: "Sichern fehlgeschlagen: \(error.localizedDescription)")
+        // A sheet on the editor window, not runModal(): a free-floating modal panel can end up
+        // hidden behind other windows and then blocks the whole app, including Quit.
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            guard let self, response == .OK, let url = panel.url, let data = self.pngData() else { return }
+            do {
+                try data.write(to: url, options: .atomic)
+                self.notice = String(localized: "Gesichert: \(url.lastPathComponent)")
+            } catch {
+                self.notice = String(localized: "Sichern fehlgeschlagen: \(error.localizedDescription)")
+            }
+        }
+        if let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.titled) }) {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            panel.begin(completionHandler: finish)
         }
     }
 
@@ -305,6 +314,7 @@ struct MarkedImage: View {
 
 struct CaptureImageEditor: View {
     @StateObject var model: CaptureEditorModel
+    let onRetake: () -> Void
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -414,6 +424,8 @@ struct CaptureImageEditor: View {
                 Spacer(minLength: 8)
 
                 HStack(spacing: 6) {
+                    IconActionButton(title: String(localized: "Neuer Screenshot"), icon: "camera.viewfinder", action: onRetake)
+                        .keyboardShortcut("n", modifiers: .command)
                     IconActionButton(title: String(localized: "Text erkennen"), icon: "text.viewfinder") { model.recognizeText() }
                     IconActionButton(title: String(localized: "In Ablage"), icon: "tray.and.arrow.down") { model.sendToShelf() }
                     IconActionButton(title: String(localized: "Kopieren"), icon: "doc.on.doc") { model.copy() }
@@ -526,13 +538,20 @@ struct CaptureVideoViewer: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.mpeg4Movie]
         panel.nameFieldStringValue = url.lastPathComponent
-        guard panel.runModal() == .OK, let target = panel.url else { return }
-        do {
-            try? FileManager.default.removeItem(at: target)
-            try FileManager.default.copyItem(at: url, to: target)
-            notice = String(localized: "Gesichert: \(target.lastPathComponent)")
-        } catch {
-            notice = String(localized: "Sichern fehlgeschlagen: \(error.localizedDescription)")
+        let finish: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK, let target = panel.url else { return }
+            do {
+                try? FileManager.default.removeItem(at: target)
+                try FileManager.default.copyItem(at: url, to: target)
+                notice = String(localized: "Gesichert: \(target.lastPathComponent)")
+            } catch {
+                notice = String(localized: "Sichern fehlgeschlagen: \(error.localizedDescription)")
+            }
+        }
+        if let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.titled) }) {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            panel.begin(completionHandler: finish)
         }
     }
 }
@@ -546,23 +565,66 @@ final class CaptureWindows: NSObject, NSWindowDelegate {
 
     private var windows: [NSWindow] = []
 
-    func show(_ capture: CapturedImage) {
+    /// With `editor`, the shot replaces what that window showed instead of opening a new one.
+    func show(_ capture: CapturedImage, mode: SelectionOverlay.Mode, in editor: NSWindow? = nil) {
         let model = CaptureEditorModel(image: capture.image, scale: capture.scale)
         // Room for the shot plus toolbar, within what fits on screen.
         let content = CGSize(width: model.pointSize.width + 32, height: model.pointSize.height + 32 + 80)
-        present(CaptureImageEditor(model: model), title: String(localized: "Bildschirmfoto"), size: content)
+        let holder = WindowHolder()
+        let view = CaptureImageEditor(model: model) {
+            guard let window = holder.window else { return }
+            model.commitText()
+            CaptureCoordinator.shared.retake(mode, in: window)
+        }
+        if let editor, windows.contains(where: { $0 === editor }) {
+            replace(contentOf: editor, with: view, size: content)
+            holder.window = editor
+        } else {
+            holder.window = present(view, title: String(localized: "Bildschirmfoto"), size: content)
+        }
+    }
+
+    func reveal(_ window: NSWindow) {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Lets the view reach its window without keeping it alive.
+    private final class WindowHolder {
+        weak var window: NSWindow?
+    }
+
+    private func fit(_ size: CGSize, on screen: NSScreen?) -> CGSize {
+        let visible = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        return CGSize(
+            width: min(max(size.width, 800), visible.width * 0.9),
+            height: min(max(size.height, 500), visible.height * 0.9)
+        )
+    }
+
+    /// Same window, same top-left corner, resized for the new shot and kept on screen.
+    private func replace(contentOf window: NSWindow, with view: some View, size: CGSize) {
+        let fitted = fit(size, on: window.screen ?? NSScreen.main)
+        let topLeft = CGPoint(x: window.frame.minX, y: window.frame.maxY)
+        window.contentView = NSHostingView(rootView: view)
+        window.setContentSize(fitted)
+        var frame = window.frame
+        frame.origin = CGPoint(x: topLeft.x, y: topLeft.y - frame.height)
+        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+            frame.origin.x = max(visible.minX, min(frame.origin.x, visible.maxX - frame.width))
+            frame.origin.y = max(visible.minY, min(frame.origin.y, visible.maxY - frame.height))
+        }
+        window.setFrame(frame, display: true)
+        reveal(window)
     }
 
     func show(video url: URL) {
         present(CaptureVideoViewer(url: url), title: String(localized: "Bildschirmvideo"), size: CGSize(width: 900, height: 600))
     }
 
-    private func present(_ view: some View, title: String, size: CGSize) {
-        let visible = NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        let fitted = CGSize(
-            width: min(max(size.width, 800), visible.width * 0.9),
-            height: min(max(size.height, 500), visible.height * 0.9)
-        )
+    @discardableResult
+    private func present(_ view: some View, title: String, size: CGSize) -> NSWindow {
+        let fitted = fit(size, on: NSScreen.main)
         let window = NSWindow(
             contentRect: CGRect(origin: .zero, size: fitted),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -580,8 +642,8 @@ final class CaptureWindows: NSObject, NSWindowDelegate {
         windows.append(window)
 
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        reveal(window)
+        return window
     }
 
     func windowWillClose(_ notification: Notification) {

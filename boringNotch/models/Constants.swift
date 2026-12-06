@@ -73,6 +73,10 @@ extension Defaults.Keys {
     static let menubarIcon = Key<Bool>("menubarIcon", default: true)
     static let showOnAllDisplays = Key<Bool>("showOnAllDisplays", default: false)
     static let automaticallySwitchDisplay = Key<Bool>("automaticallySwitchDisplay", default: true)
+    /// Displays (by UUID) that get no notch with "Show on all displays", e.g. a TV.
+    static let hiddenDisplayUUIDs = Key<[String]>("hiddenDisplayUUIDs", default: [])
+    /// Every display that was connected once: UUID to name, so it can be switched while unplugged.
+    static let knownDisplays = Key<[String: String]>("knownDisplays", default: [:])
     static let releaseName = Key<String>("releaseName", default: "Flying Rabbit 🐇🪽")
     
     // MARK: Behavior

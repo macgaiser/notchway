@@ -12444,6 +12444,22 @@
         }
       }
     },
+    "Gilt bei „Show on all displays“. Schalte Bildschirme aus, auf denen keine Notch erscheinen soll, zum Beispiel einen Fernseher.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt bei „Show on all displays“. Schalte Bildschirme aus, auf denen keine Notch erscheinen soll, zum Beispiel einen Fernseher."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies with “Show on all displays”. Switch off displays that should not get a notch, such as a TV."
+          }
+        }
+      }
+    },
     "GitHub": {
       "localizations": {
         "ar": {
@@ -17643,6 +17659,22 @@
         }
       }
     },
+    "Neuer Screenshot": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Screenshot"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New screenshot"
+          }
+        }
+      }
+    },
     "Never hide": {
       "localizations": {
         "ar": {
@@ -17739,6 +17771,22 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "永不隐藏"
+          }
+        }
+      }
+    },
+    "Nicht angeschlossen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht angeschlossen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected"
           }
         }
       }
@@ -18484,6 +18532,22 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "不是现在"
+          }
+        }
+      }
+    },
+    "Notch anzeigen auf": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notch anzeigen auf"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show notch on"
           }
         }
       }

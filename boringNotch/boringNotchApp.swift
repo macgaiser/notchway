@@ -178,7 +178,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard Defaults[.expandedDragDetection] else { return }
 
         if Defaults[.showOnAllDisplays] {
-            for screen in NSScreen.screens {
+            for screen in NSScreen.screens where !(screen.displayUUID.map { Defaults[.hiddenDisplayUUIDs].contains($0) } ?? false) {
                 setupDragDetectorForScreen(screen)
             }
         } else {
@@ -196,10 +196,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard let uuid = screen.displayUUID else { return }
         
         let screenFrame = screen.frame
-        let notchHeight = openNotchSize.height
-        let notchWidth = openNotchSize.width
+        // Only the closed notch and a little around it: dropping on the notch opens the shelf,
+        // but moving a file close to it (to place it on the desktop) must not.
+        let closed = getClosedNotchSize(screenUUID: uuid)
+        let notchHeight = closed.height + 14
+        let notchWidth = closed.width + 2 * 26
         
-        // Create notch region at the top-center of the screen where an open notch would occupy
         let notchRegion = CGRect(
             x: screenFrame.midX - notchWidth / 2,
             y: screenFrame.maxY - notchHeight,
@@ -484,9 +486,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func adjustWindowPosition(changeAlpha: Bool = false) {
         if Defaults[.showOnAllDisplays] {
-            let currentScreenUUIDs = Set(NSScreen.screens.compactMap { $0.displayUUID })
+            // Remember every display, so the settings can list it later while it is unplugged.
+            var known = Defaults[.knownDisplays]
+            for screen in NSScreen.screens {
+                if let uuid = screen.displayUUID { known[uuid] = screen.localizedName }
+            }
+            if known != Defaults[.knownDisplays] { Defaults[.knownDisplays] = known }
 
-            // Remove windows for screens that no longer exist
+            // Displays the user switched off (a TV, say) get no notch.
+            let hidden = Set(Defaults[.hiddenDisplayUUIDs])
+            let currentScreenUUIDs = Set(NSScreen.screens.compactMap { $0.displayUUID }).subtracting(hidden)
+
+            // Remove windows for screens that no longer exist or were switched off
             for uuid in windows.keys where !currentScreenUUIDs.contains(uuid) {
                 if let window = windows[uuid] {
                     window.close()
@@ -498,7 +509,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             // Create or update windows for all screens
             for screen in NSScreen.screens {
-                guard let uuid = screen.displayUUID else { continue }
+                guard let uuid = screen.displayUUID, !hidden.contains(uuid) else { continue }
                 
                 if windows[uuid] == nil {
                     let viewModel = BoringViewModel(screenUUID: uuid)

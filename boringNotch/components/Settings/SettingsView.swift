@@ -174,10 +174,22 @@ struct GeneralSettings: View {
     @Default(.notchHeight) var notchHeight
     @Default(.notchHeightMode) var notchHeightMode
     @Default(.showOnAllDisplays) var showOnAllDisplays
+    @Default(.hiddenDisplayUUIDs) var hiddenDisplays
+    @Default(.knownDisplays) var knownDisplays
     @Default(.automaticallySwitchDisplay) var automaticallySwitchDisplay
     @Default(.enableGestures) var enableGestures
     @Default(.openNotchOnHover) var openNotchOnHover
     
+
+    /// Connected displays first, then the ones that were connected before.
+    private var knownDisplayList: [(uuid: String, name: String, connected: Bool)] {
+        var list: [(uuid: String, name: String, connected: Bool)] = screens.map { ($0.uuid, $0.name, true) }
+        let live = Set(screens.map(\.uuid))
+        for (uuid, name) in knownDisplays.sorted(by: { $0.value < $1.value }) where !live.contains(uuid) {
+            list.append((uuid, name, false))
+        }
+        return list
+    }
 
     var body: some View {
         Form {
@@ -221,6 +233,32 @@ struct GeneralSettings: View {
             } header: {
                 Text("System features")
             }
+
+            Section {
+                ForEach(knownDisplayList, id: \.uuid) { display in
+                    Toggle(isOn: Binding(
+                        get: { !hiddenDisplays.contains(display.uuid) },
+                        set: { show in
+                            if show { hiddenDisplays.removeAll { $0 == display.uuid } }
+                            else if !hiddenDisplays.contains(display.uuid) { hiddenDisplays.append(display.uuid) }
+                            NotificationCenter.default.post(name: Notification.Name.selectedScreenChanged, object: nil)
+                        }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(display.name)
+                            if !display.connected {
+                                Text("Nicht angeschlossen").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .tint(.effectiveAccent)
+                }
+            } header: {
+                Text("Notch anzeigen auf")
+            } footer: {
+                Text("Gilt bei „Show on all displays“. Schalte Bildschirme aus, auf denen keine Notch erscheinen soll, zum Beispiel einen Fernseher.")
+            }
+            .disabled(!showOnAllDisplays)
 
             Section {
                 Picker(

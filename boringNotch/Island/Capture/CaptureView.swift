@@ -32,20 +32,39 @@ final class CaptureCoordinator: ObservableObject {
     }
 
     func captureArea() {
-        guard ensurePermission() else { return }
-        select(.area, hint: String(localized: "Rahmen aufziehen · Esc bricht ab")) { selection in
-            guard case .area(let rect, let displayID) = selection else { return }
-            let capture = try await CaptureEngine.image(of: rect, on: displayID)
-            self.finish(capture)
-        }
+        capture(.area, into: nil)
     }
 
     func captureWindow() {
+        capture(.window, into: nil)
+    }
+
+    /// Takes another shot the same way and shows it in the editor window it was started from.
+    /// The window is out of the way meanwhile and comes back unchanged if nothing is picked.
+    func retake(_ mode: SelectionOverlay.Mode, in editor: NSWindow) {
         guard ensurePermission() else { return }
-        select(.window, hint: String(localized: "Fenster anklicken · Esc bricht ab")) { selection in
-            guard case .window(let windowID) = selection else { return }
-            let capture = try await CaptureEngine.image(ofWindow: windowID)
-            self.finish(capture)
+        editor.orderOut(nil)
+        capture(mode, into: editor)
+    }
+
+    private func capture(_ mode: SelectionOverlay.Mode, into editor: NSWindow?) {
+        guard ensurePermission() else { return }
+        let hint = mode == .area
+            ? String(localized: "Rahmen aufziehen · Esc bricht ab")
+            : String(localized: "Fenster anklicken · Esc bricht ab")
+        let restore: () -> Void = {
+            guard let editor else { return }
+            CaptureWindows.shared.reveal(editor)
+        }
+        select(mode, hint: hint, onFailure: restore) { selection in
+            let capture: CapturedImage
+            switch selection {
+            case .area(let rect, let displayID):
+                capture = try await CaptureEngine.image(of: rect, on: displayID)
+            case .window(let windowID):
+                capture = try await CaptureEngine.image(ofWindow: windowID)
+            }
+            self.finish(capture, mode: mode, into: editor)
         }
     }
 
@@ -99,16 +118,22 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    private func select(_ mode: SelectionOverlay.Mode, hint: String, then work: @escaping (CaptureSelection) async throws -> Void) {
+    /// `onFailure` runs when the selection is cancelled or the capture fails.
+    private func select(
+        _ mode: SelectionOverlay.Mode, hint: String,
+        onFailure: @escaping () -> Void = {},
+        then work: @escaping (CaptureSelection) async throws -> Void
+    ) {
         message = nil
         // Wait for the island to finish closing, so it is not in the way.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             SelectionOverlay.shared.begin(mode, hint: hint) { selection in
-                guard let selection else { return }
+                guard let selection else { return onFailure() }
                 Task {
                     do {
                         try await work(selection)
                     } catch {
+                        onFailure()
                         self.report(error)
                     }
                 }
@@ -116,12 +141,12 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    private func finish(_ capture: CapturedImage) {
+    private func finish(_ capture: CapturedImage, mode: SelectionOverlay.Mode, into editor: NSWindow?) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         let size = CGSize(width: CGFloat(capture.image.width) / capture.scale, height: CGFloat(capture.image.height) / capture.scale)
         pasteboard.writeObjects([NSImage(cgImage: capture.image, size: size)])
-        CaptureWindows.shared.show(capture)
+        CaptureWindows.shared.show(capture, mode: mode, in: editor)
     }
 
     private func report(_ error: Error) {
