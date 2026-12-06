@@ -118,29 +118,44 @@ final class NowPlayingController: ObservableObject, MediaControllerProtocol {
         self.pipeHandler = nil
     }
 
+    /// Commands go through the adapter script: since macOS 15.4 only entitled system processes such as
+    /// /usr/bin/perl may control the now-playing app; direct MediaRemote calls from the app are ignored.
+    private func runAdapter(_ arguments: [String]) {
+        guard
+            let scriptURL = Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl"),
+            let frameworkPath = Bundle.main.privateFrameworksPath?.appending("/MediaRemoteAdapter.framework")
+        else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        process.arguments = [scriptURL.path, frameworkPath] + arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+    }
+
     // MARK: - Protocol Implementation
     func play() async {
-        MRMediaRemoteSendCommandFunction(0, nil)
+        runAdapter(["send", "0"])
     }
 
     func pause() async {
-        MRMediaRemoteSendCommandFunction(1, nil)
+        runAdapter(["send", "1"])
     }
 
     func togglePlay() async {
-        MRMediaRemoteSendCommandFunction(2, nil)
+        runAdapter(["send", "2"])
     }
 
     func nextTrack() async {
-        MRMediaRemoteSendCommandFunction(4, nil)
+        runAdapter(["send", "4"])
     }
 
     func previousTrack() async {
-        MRMediaRemoteSendCommandFunction(5, nil)
+        runAdapter(["send", "5"])
     }
 
     func seek(to time: Double) async {
-        MRMediaRemoteSetElapsedTimeFunction(time)
+        runAdapter(["seek", String(Int(max(0, time) * 1_000_000))])
     }
 
     func isActive() -> Bool {
@@ -149,7 +164,7 @@ final class NowPlayingController: ObservableObject, MediaControllerProtocol {
     
     func toggleShuffle() async {
         // MRMediaRemoteSendCommandFunction(6, nil)
-        MRMediaRemoteSetShuffleModeFunction(playbackState.isShuffled ? 1 : 3)
+        runAdapter(["shuffle", playbackState.isShuffled ? "1" : "3"])
         playbackState.isShuffled.toggle()
     }
     
@@ -157,7 +172,7 @@ final class NowPlayingController: ObservableObject, MediaControllerProtocol {
         // MRMediaRemoteSendCommandFunction(7, nil)
         let newRepeatMode = (playbackState.repeatMode == .off) ? 3 : (playbackState.repeatMode.rawValue - 1)
         playbackState.repeatMode = RepeatMode(rawValue: newRepeatMode) ?? .off
-        MRMediaRemoteSetRepeatModeFunction(newRepeatMode)
+        runAdapter(["repeat", String(newRepeatMode)])
     }
     
     func setVolume(_ level: Double) async {
