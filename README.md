@@ -1,9 +1,14 @@
 # Notchway
 
+<p align="center">
+  <a href="docs/media/notchway-demo.mp4"><img src="docs/media/notchway-demo.gif" alt="Notchway Demo" width="720" /></a>
+  <br>
+  <sub><a href="docs/media/notchway-demo.mp4">Video in voller Qualität / full-quality video</a> · Gerätename und App-Namen verpixelt / device and app names pixelated</sub>
+</p>
+
 **Deutsch:** Notchway ist ein Fork von [boring.notch](https://github.com/TheBoredTeam/boring.notch) (GPL-3.0) mit zusätzlichen Ansichten (Schnellstart, Notizen, Aufgaben mit Google Tasks, Pomodoro, Zwischenablage, Bildschirmaufnahme) und einer Anbindung an Motorola-Android-Handys (Benachrichtigungen, Zwischenablage, Dateien, Spiegelung, App-Streaming, Ton der Handy-Apps am Mac). Deutsch ist Standardsprache, Englisch wählbar.
 **English:** Notchway is a fork of boring.notch (GPL-3.0) with extra views (quick launch, notes, tasks via Google Tasks, pomodoro, clipboard, screen capture) and a link to Motorola Android phones (notifications, clipboard, files, mirroring, app streaming). German is the default language, English is selectable.
 
-- Kurzes Video / short demo video: [docs/media/notchway-demo.mp4](docs/media/notchway-demo.mp4) (Gerätename und App-Namen aus Datenschutzgründen verpixelt / device and app names pixelated for privacy)
 - Startseite / Project page: <https://macgaiser.github.io/notchway/> · [Datenschutz / Privacy](docs/privacy.md)
 - Google-Anmeldung beim Selbstbauen / Google sign-in when building yourself: Der Client von Notchway steckt nur in den fertigen Releases, nicht im Quellcode. Selbst gebaute Versionen tragen unter Einstellungen › Google-Konto › „Eigenen Google-Client verwenden“ einen eigenen Desktop-Client ein (Google Cloud Console, nur Tasks-API). / Notchway's client is only compiled into official releases, not into the source. Self-built versions enter their own desktop client under Settings › Google account › “Use your own Google client”.
 - Helfer-App fürs Handy / helper app for the phone (`android/`): Android schaltet „Drahtloses Debugging“ bei Neustart und Netzwechsel aus. Die kleine Helfer-App schaltet es wieder ein, aber nur, wenn Notchway im selben Netz sichtbar ist (nicht in Hotel- oder Fremdnetzen). Notchway installiert sie auf Wunsch selbst auf dem Handy (Einstellungen › Handy › Ton); Kopplung per QR-Code. / Android turns “Wireless debugging” off on reboot and network change. The small helper app turns it back on, but only when Notchway is visible on the same network (not in hotel or foreign networks). Notchway can install it on the phone itself (Settings › Phone › Sound); pairing by QR code.
