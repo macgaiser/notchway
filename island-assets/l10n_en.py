@@ -56,6 +56,8 @@ EN = {
 "Strichstärke und Größe": "Line width and size",
 "Letzte Markierung zurücknehmen (⌘Z)": "Undo last mark (⌘Z)",
 "Neuer Screenshot": "New screenshot",
+"Nicht gesichert": "Not saved",
+"%@ Das Fenster bleibt offen. Sichere an einem anderen Ort, zum Beispiel auf dem Schreibtisch.": "%@ The window stays open. Save somewhere else, for example on the Desktop.",
 "Nicht angeschlossen": "Not connected",
 "Notch anzeigen auf": "Show notch on",
 "Gilt bei „Show on all displays“. Schalte Bildschirme aus, auf denen keine Notch erscheinen soll, zum Beispiel einen Fernseher.": "Applies with “Show on all displays”. Switch off displays that should not get a notch, such as a TV.",

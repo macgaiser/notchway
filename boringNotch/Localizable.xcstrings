@@ -549,6 +549,22 @@
         }
       }
     },
+    "%@ Das Fenster bleibt offen. Sichere an einem anderen Ort, zum Beispiel auf dem Schreibtisch.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Das Fenster bleibt offen. Sichere an einem anderen Ort, zum Beispiel auf dem Schreibtisch."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ The window stays open. Save somewhere else, for example on the Desktop."
+          }
+        }
+      }
+    },
     "%@ Dateien": {
       "localizations": {
         "de": {
@@ -857,6 +873,22 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "%lld"
+          }
+        }
+      }
+    },
+    "%lld Das Fenster bleibt offen. Sichere an einem anderen Ort, zum Beispiel auf dem Schreibtisch.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Das Fenster bleibt offen. Sichere an einem anderen Ort, zum Beispiel auf dem Schreibtisch."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld The window stays open. Save somewhere else, for example on the Desktop."
           }
         }
       }
@@ -17803,6 +17835,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not found"
+          }
+        }
+      }
+    },
+    "Nicht gesichert": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht gesichert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved"
           }
         }
       }

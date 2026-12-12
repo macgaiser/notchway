@@ -249,10 +249,15 @@ final class CaptureEditorModel: ObservableObject {
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self, response == .OK, let url = panel.url, let data = self.pngData() else { return }
             do {
-                try data.write(to: url, options: .atomic)
+                // Not .atomic: that goes through a temporary folder, which fails on network
+                // shares from inside the sandbox. Read the size back, so a lost file is noticed.
+                try data.write(to: url)
+                let written = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                guard written == data.count else { throw CocoaError(.fileWriteUnknown) }
                 self.notice = String(localized: "Gesichert: \(url.lastPathComponent)")
             } catch {
                 self.notice = String(localized: "Sichern fehlgeschlagen: \(error.localizedDescription)")
+                saveFailed(error)
             }
         }
         if let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.titled) }) {
@@ -546,12 +551,30 @@ struct CaptureVideoViewer: View {
                 notice = String(localized: "Gesichert: \(target.lastPathComponent)")
             } catch {
                 notice = String(localized: "Sichern fehlgeschlagen: \(error.localizedDescription)")
+                saveFailed(error)
             }
         }
         if let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.titled) }) {
             panel.beginSheetModal(for: window, completionHandler: finish)
         } else {
             panel.begin(completionHandler: finish)
+        }
+    }
+}
+
+/// A line in the status bar is easy to miss, and closing the window then loses the shot.
+@MainActor
+private func saveFailed(_ error: Error) {
+    // After the save sheet has left the window.
+    DispatchQueue.main.async {
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = String(localized: "Nicht gesichert")
+        alert.informativeText = String(localized: "\(error.localizedDescription) Das Fenster bleibt offen. Sichere an einem anderen Ort, zum Beispiel auf dem Schreibtisch.")
+        if let window = NSApp.keyWindow {
+            alert.beginSheetModal(for: window)
+        } else {
+            alert.runModal()
         }
     }
 }
